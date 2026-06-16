@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  things-mcp-connector gateway — macOS user LaunchAgent.
+  Runs as YOUR login user: it needs the GUI session, Things.app running, and the
+  local ~/Library Things database. Do NOT run it as a system daemon.
+
+  Setup:
+    1. Replace every __PLACEHOLDER__ below (username, public URL, Google creds, allowlist).
+    2. cp launchd/things-mcp-connector.plist ~/Library/LaunchAgents/
+    3. launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/things-mcp-connector.plist
+    4. Inspect: launchctl print gui/$(id -u)/things-mcp-connector | grep -i state
+       Logs:    tail -f /tmp/things-mcp-connector.log /tmp/things-mcp-connector.err
+    Reload after edits:
+       launchctl bootout gui/$(id -u)/things-mcp-connector && (re-bootstrap)
+
+  Keep your filled-in copy OUT of git — secrets belong only in ~/Library/LaunchAgents.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>things-mcp-connector</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <!-- Optional keep-awake: prepend caffeinate by uncommenting the next two lines. -->
+        <!-- <string>/usr/bin/caffeinate</string> -->
+        <!-- <string>-i</string> -->
+        <string>/Users/__USERNAME__/.local/bin/uv</string>
+        <string>run</string>
+        <string>/Users/__USERNAME__/things-mcp-connector/server.py</string>
+    </array>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PUBLIC_URL</key>
+        <string>__PUBLIC_URL__</string>
+        <key>GOOGLE_CLIENT_ID</key>
+        <string>__GOOGLE_CLIENT_ID__</string>
+        <key>GOOGLE_CLIENT_SECRET</key>
+        <string>__GOOGLE_CLIENT_SECRET__</string>
+        <key>ALLOWED_EMAILS</key>
+        <string>__ALLOWED_EMAILS__</string>
+        <!-- uv/uvx must resolve under launchd's minimal PATH -->
+        <key>PATH</key>
+        <string>/Users/__USERNAME__/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    </dict>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/__USERNAME__/things-mcp-connector</string>
+
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+
+    <key>StandardOutPath</key>
+    <string>/tmp/things-mcp-connector.log</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/things-mcp-connector.err</string>
+</dict>
+</plist>

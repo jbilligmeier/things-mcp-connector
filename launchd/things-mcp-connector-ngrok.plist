@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  ngrok tunnel for things-mcp-connector — macOS user LaunchAgent.
+  An alternative to `ngrok service install`. Exposes the local gateway (port 8000)
+  at your static ngrok domain.
+
+  Prereq (once): ngrok config add-authtoken <YOUR_NGROK_TOKEN>
+  Setup:
+    1. Replace __USERNAME__ and __PUBLIC_URL__ below.
+    2. cp launchd/things-mcp-connector-ngrok.plist ~/Library/LaunchAgents/
+    3. launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/things-mcp-connector-ngrok.plist
+
+  If ngrok lives somewhere other than /opt/homebrew/bin, fix the path below
+  (`which ngrok`). Any tunnel works — this template just covers the common case.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>things-mcp-connector-ngrok</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/homebrew/bin/ngrok</string>
+        <string>http</string>
+        <string>--url=__PUBLIC_URL__</string>
+        <string>8000</string>
+    </array>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+
+    <key>StandardOutPath</key>
+    <string>/tmp/things-mcp-connector-ngrok.log</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/things-mcp-connector-ngrok.err</string>
+</dict>
+</plist>
