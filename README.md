@@ -5,7 +5,7 @@
 
 **Use [Things 3](https://culturedcode.com/things/) from [Claude.ai](https://claude.ai) as a remote custom connector.** Self-hosted on your Mac, gated by Google OAuth so only people you allow can reach your tasks.
 
-It's a thin, secret-free wrapper around [`hald/things-mcp`](https://github.com/hald/things-mcp): a [FastMCP](https://github.com/jlowin/fastmcp) gateway that adds the OAuth handshake Claude.ai requires and an email/domain allowlist, then proxies a local `things-mcp` HTTP server.
+It's a thin, secret-free wrapper around [`hald/things-mcp`](https://github.com/hald/things-mcp): a [FastMCP](https://github.com/jlowin/fastmcp) gateway that adds the OAuth handshake Claude.ai requires and an email allowlist, then proxies a local `things-mcp` HTTP server.
 
 ## Why I built this
 
@@ -19,7 +19,7 @@ And please, Things: give us a real API. 🙏
 Claude.ai ──HTTPS──▶ tunnel (e.g. ngrok) ──▶ 127.0.0.1:8000
                      your-domain.dev              │
                                           FastMCP gateway  (Google OAuth 2.1 + PKCE
-                                                   │         + email/domain allowlist)
+                                                   │         + email allowlist)
                                                    │ proxies HTTP
                                           things-mcp  ──▶  127.0.0.1:8001
                                                    │  (persistent backend)
@@ -42,7 +42,7 @@ Three small services, all installed by `./install.sh` as user LaunchAgents:
 Access control is two layers:
 
 1. **Google consent screen**: set to *Internal* (Workspace) or *Testing* with named test users, so only chosen Google accounts can start the flow.
-2. **Allowlist in `server.py`**: `ALLOWED_EMAILS` / `ALLOWED_DOMAINS` reject anyone else, even if they pass layer 1. The server **refuses to start** if neither is set.
+2. **Allowlist in `server.py`**: `ALLOWED_EMAILS` rejects anyone else, even if they pass layer 1. The server **refuses to start** if it isn't set.
 
 ## Requirements
 
@@ -78,16 +78,13 @@ All config is environment variables (see [`.env.example`](.env.example)):
 | `PUBLIC_URL`           | yes      | n/a                         | Public HTTPS URL of the gateway. Register `{PUBLIC_URL}/auth/callback` in Google. |
 | `GOOGLE_CLIENT_ID`     | yes      | n/a                         | OAuth 2.0 Web client ID. |
 | `GOOGLE_CLIENT_SECRET` | yes      | n/a                         | OAuth 2.0 Web client secret. |
-| `ALLOWED_EMAILS`       | one of\* | n/a                         | Comma-separated exact addresses (case-insensitive). |
-| `ALLOWED_DOMAINS`      | one of\* | n/a                         | Comma-separated domains, e.g. `example.com`. |
+| `ALLOWED_EMAILS`       | yes      | n/a                         | Comma-separated exact addresses (case-insensitive). |
 | `BACKEND_PORT`         | no       | `8001`                      | Local port for the persistent `things-mcp` backend (`install.sh`). |
 | `BACKEND_URL`          | no       | `http://127.0.0.1:8001/mcp` | Backend the gateway proxies (`server.py`). |
 | `HOST`                 | no       | `127.0.0.1`                 | Gateway bind address (keep on loopback; expose via the tunnel). |
 | `PORT`                 | no       | `8000`                      | Gateway listen port. |
 | `EMAIL_CLAIM`          | no       | `email`                     | Which OAuth claim carries the email. |
 | `DEBUG`                | no       | `false`                     | Log decoded claims per request. |
-
-\* At least one of `ALLOWED_EMAILS` / `ALLOWED_DOMAINS` must be set or the server exits.
 
 ## Quickstart
 
@@ -164,7 +161,7 @@ The plist **templates** in [`launchd/`](launchd/) are illustrative only; `instal
 | Redirects but login fails | redirect URI mismatch; must be exactly `{PUBLIC_URL}/auth/callback` |
 | Logs in but tools never appear | allowlist rejecting; check `AUTHED CLAIMS` (set `DEBUG=true`), then fix `EMAIL_CLAIM` or the list |
 | "Authorization with the MCP server failed" after a restart | client/session was registered with a prior process; remove and re-add the connector in Claude.ai |
-| `Refusing to start...` on launch | neither `ALLOWED_EMAILS` nor `ALLOWED_DOMAINS` is set |
+| `Refusing to start...` on launch | `ALLOWED_EMAILS` is not set |
 | Works, then dies | Mac slept (keep-awake) or ngrok free-session limit; check the ngrok log |
 | `uv`/`uvx` not found under launchd | `PATH` in the plist missing `~/.local/bin` |
 

@@ -41,14 +41,13 @@ def _split_env(name: str) -> set[str]:
 
 
 # --- Access control --------------------------------------------------------
-# Two independent allowlists; an identity passes if it matches EITHER.
-#   ALLOWED_EMAILS  — exact addresses, e.g. "you@example.com,teammate@example.com"
-#   ALLOWED_DOMAINS — whole domains,    e.g. "example.com"
-# Both are case-insensitive. At least one MUST be set — see the fail-closed
-# guard below — so a misconfigured deploy never exposes your Things to anyone
-# who merely completes the Google login.
+# Allow only specific Google account(s), matched by exact email address
+# (case-insensitive; comma-separated if you ever need more than one). Built for
+# single-user personal use, so there is no domain-based allowlisting: only the
+# exact addresses listed here can connect. MUST be set (see the fail-closed guard
+# below), so a misconfigured deploy never exposes your Things to anyone who
+# merely completes the Google login.
 ALLOWED_EMAILS = _split_env("ALLOWED_EMAILS")
-ALLOWED_DOMAINS = _split_env("ALLOWED_DOMAINS")
 
 # Which OAuth claim carries the email. With the userinfo.email scope this is
 # normally "email"; flip on DEBUG and check the AUTHED CLAIMS log if unsure.
@@ -57,10 +56,10 @@ EMAIL_CLAIM = os.environ.get("EMAIL_CLAIM", "email")
 # When truthy, log the decoded claims of each request (handy on first connect).
 DEBUG = os.environ.get("DEBUG", "").strip().lower() in {"1", "true", "yes", "on"}
 
-if not ALLOWED_EMAILS and not ALLOWED_DOMAINS:
+if not ALLOWED_EMAILS:
     raise SystemExit(
-        "Refusing to start: set ALLOWED_EMAILS and/or ALLOWED_DOMAINS to gate "
-        "access. Without an allowlist, any Google account that completes the "
+        "Refusing to start: set ALLOWED_EMAILS to the exact Google address "
+        "allowed to connect. Without it, any Google account that completes the "
         "OAuth flow could read and write your Things."
     )
 
@@ -80,27 +79,14 @@ ALLOWED_REDIRECT_URI_PATTERNS = [
 
 
 def _is_allowed(claims: dict) -> bool:
-    """Authorize a request from its OAuth claims. An exact ALLOWED_EMAILS match
-    is trusted as-is (a pre-authorized address you control). A domain match
-    additionally requires a Google-verified email, since an unverified address
-    in an allowed domain is attacker-settable."""
+    """Allow only the exact Google address(es) listed in ALLOWED_EMAILS
+    (case-insensitive). Single-user by design: no domain matching."""
     email = (claims.get(EMAIL_CLAIM) or "").strip().lower()
-    if not email:
-        return False
-    if email in ALLOWED_EMAILS:
-        return True
-    return _is_verified(claims) and email.rpartition("@")[2] in ALLOWED_DOMAINS
-
-
-def _is_verified(claims: dict) -> bool:
-    """Google must assert the email is verified — otherwise the address is
-    attacker-settable and the allowlist (esp. ALLOWED_DOMAINS) is spoofable."""
-    v = claims.get("email_verified")
-    return v is True or (isinstance(v, str) and v.strip().lower() == "true")
+    return bool(email) and email in ALLOWED_EMAILS
 
 
 class OnlyAllowed(Middleware):
-    """Reject any authenticated user not on the email/domain allowlist."""
+    """Reject any authenticated user not on the email allowlist."""
 
     async def on_request(self, context: MiddlewareContext, call_next):
         token = get_access_token()  # already validated by GoogleProvider
