@@ -1,0 +1,5 @@
+# This is a Python project. The shell installer and launchd plist templates are
+# scaffolding around server.py, not the project's source — exclude them from
+# GitHub's language detection so the repo is classified as Python.
+*.sh linguist-detectable=false
+*.plist linguist-detectable=false
