@@ -26,10 +26,10 @@ Three small services, all installed by `./install.sh` as user LaunchAgents:
 
 ## Why it's shaped this way
 
-- **Claude.ai remote connectors require OAuth 2.1 + PKCE** and reject pasted bearer tokens. The server must advertise the OAuth metadata and run the flow itself.
-- `hald/things-mcp` already speaks HTTP but has **no auth**. So we wrap it.
-- **FastMCP** provides the OAuth shim (DCR / PKCE / `/.well-known/oauth-protected-resource`) and bridges login to Google. The gateway pins **`fastmcp<3`** (the 2.x OAuth-proxy flow Claude's connector negotiates cleanly).
-- **The backend is a *persistent* HTTP server, not a spawned stdio child.** FastMCP's proxy opens a fresh backend session per request; against a stdio command that means a new `uvx things-mcp` subprocess on *every* call, whose cold start makes `tools/list` time out ("no tools available"). A long-lived HTTP backend makes each request a cheap local connect.
+- **Claude.ai remote connectors require OAuth 2.1 + PKCE** (no pasted tokens) — the server must run the flow itself.
+- `hald/things-mcp` speaks HTTP but has **no auth**, so we wrap it.
+- **FastMCP** provides the OAuth shim (DCR / PKCE / discovery metadata) and bridges login to Google.
+- **The backend is a *persistent* HTTP server, not a per-request stdio spawn.** FastMCP opens a fresh backend session per request; spawning `uvx things-mcp` on every call makes `tools/list` time out on cold start. A long-lived backend keeps each request a cheap local connect.
 
 Access control is two layers:
 
