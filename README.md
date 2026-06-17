@@ -7,6 +7,14 @@
 
 It's a thin, secret-free wrapper around [`hald/things-mcp`](https://github.com/hald/things-mcp): a [FastMCP](https://github.com/jlowin/fastmcp) gateway that adds the OAuth handshake Claude.ai requires and an email/domain allowlist, then proxies a local `things-mcp` HTTP server.
 
+## Why I built this
+
+I love Things. It's a non-optional part of my productivity — and honestly, the task managers Claude.ai supports out of the box just aren't close to as usable. So I wired Things into Claude myself.
+
+Fair warning: this is a high-risk setup. It needs Full Disk Access and opens a port to the world, so I run my entire productivity stack on a dedicated Mac mini rather than my daily driver. If you do the same, do it with eyes open.
+
+And please, Things — give us a real API. 🙏
+
 ```
 Claude.ai ──HTTPS──▶ tunnel (e.g. ngrok) ──▶ 127.0.0.1:8000
                      your-domain.dev              │
