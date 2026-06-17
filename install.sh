@@ -51,6 +51,7 @@ fi
   exit 1
 }
 set -a; source "$SCRIPT_DIR/.env"; set +a
+chmod 600 "$SCRIPT_DIR/.env"  # .env holds the live client secret — keep it owner-only
 
 : "${PUBLIC_URL:?must be set in .env}"
 : "${GOOGLE_CLIENT_ID:?must be set in .env}"
@@ -115,7 +116,7 @@ cat > "$BACKEND_PLIST" <<PLIST
     <key>ProgramArguments</key>
     <array>
         <string>$UVX_BIN</string>
-        <string>things-mcp</string>
+        <string>things-mcp@0.8.1</string>
     </array>
     <key>EnvironmentVariables</key>
     <dict>

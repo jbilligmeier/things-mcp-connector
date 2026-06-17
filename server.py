@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["fastmcp>=2.11,<3", "things-mcp"]
+# dependencies = ["fastmcp>=2.11,<3", "things-mcp==0.8.1"]
 # ///
 """
 things-mcp-connector — an authenticated HTTP gateway for the Things 3 MCP server.
@@ -60,6 +60,20 @@ if not ALLOWED_EMAILS and not ALLOWED_DOMAINS:
         "OAuth flow could read and write your Things."
     )
 
+# MCP clients (Claude.ai) register their own redirect URI via Dynamic Client
+# Registration. Constrain which ones we'll accept so a rogue client can't
+# register an attacker-controlled callback. Comma-separated fnmatch globs;
+# override via ALLOWED_REDIRECT_URI_PATTERNS (e.g. to add a localhost dev client).
+ALLOWED_REDIRECT_URI_PATTERNS = [
+    p.strip()
+    for p in os.environ.get(
+        "ALLOWED_REDIRECT_URI_PATTERNS",
+        "https://claude.ai/*,https://claude.com/*,"
+        "https://*.claude.ai/*,https://*.claude.com/*",
+    ).split(",")
+    if p.strip()
+]
+
 
 def _is_allowed(email: str | None) -> bool:
     if not email:
@@ -70,15 +84,24 @@ def _is_allowed(email: str | None) -> bool:
     return email.rpartition("@")[2] in ALLOWED_DOMAINS
 
 
+def _is_verified(claims: dict) -> bool:
+    """Google must assert the email is verified — otherwise the address is
+    attacker-settable and the allowlist (esp. ALLOWED_DOMAINS) is spoofable."""
+    v = claims.get("email_verified")
+    return v is True or (isinstance(v, str) and v.strip().lower() == "true")
+
+
 class OnlyAllowed(Middleware):
     """Reject any authenticated user not on the email/domain allowlist."""
 
     async def on_request(self, context: MiddlewareContext, call_next):
         token = get_access_token()  # already validated by GoogleProvider
         claims = (token.claims if token else None) or {}
+        email = claims.get(EMAIL_CLAIM)
         if DEBUG:
-            print(f"AUTHED CLAIMS: {claims}", flush=True)
-        if not _is_allowed(claims.get(EMAIL_CLAIM)):
+            # Log only the decision inputs, never the full claims dict (PII/token).
+            print(f"AUTHED: email={email!r} verified={claims.get('email_verified')!r}", flush=True)
+        if not _is_verified(claims) or not _is_allowed(email):
             raise ToolError("Not authorized")
         return await call_next(context)
 
@@ -89,6 +112,7 @@ auth = GoogleProvider(
     client_secret=os.environ["GOOGLE_CLIENT_SECRET"],
     base_url=os.environ["PUBLIC_URL"],  # public tunnel URL, e.g. https://x.ngrok-free.dev
     required_scopes=["openid", "https://www.googleapis.com/auth/userinfo.email"],
+    allowed_client_redirect_uris=ALLOWED_REDIRECT_URI_PATTERNS,
     # redirect_path defaults to "/auth/callback"; register {base_url}/auth/callback in Google.
 )
 
