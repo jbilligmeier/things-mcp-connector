@@ -110,6 +110,13 @@ class OnlyAllowed(Middleware):
         return await call_next(context)
 
 
+# Stable JWT signing key so the persistent OAuth disk store stays decryptable
+# across gateway restarts (and survives a Google client-secret rotation). When
+# unset, fastmcp derives the key from the client secret, which silently
+# invalidates every stored session on a version change or a secret rotation.
+JWT_SIGNING_KEY = os.environ.get("JWT_SIGNING_KEY", "").strip()
+_auth_kwargs = {"jwt_signing_key": JWT_SIGNING_KEY} if JWT_SIGNING_KEY else {}
+
 # --- OAuth provider --------------------------------------------------------
 auth = GoogleProvider(
     client_id=os.environ["GOOGLE_CLIENT_ID"],
@@ -117,6 +124,7 @@ auth = GoogleProvider(
     base_url=os.environ["PUBLIC_URL"],  # public tunnel URL, e.g. https://x.ngrok-free.dev
     required_scopes=["openid", "https://www.googleapis.com/auth/userinfo.email"],
     allowed_client_redirect_uris=ALLOWED_REDIRECT_URI_PATTERNS,
+    **_auth_kwargs,  # stable jwt_signing_key when JWT_SIGNING_KEY is set
     # redirect_path defaults to "/auth/callback"; register {base_url}/auth/callback in Google.
 )
 

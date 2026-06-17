@@ -90,6 +90,8 @@ ENV_BLOCK+=$'\n'"$(pair GOOGLE_CLIENT_SECRET "$GOOGLE_CLIENT_SECRET")"
 ENV_BLOCK+=$'\n'"$(pair PORT "$PORT")"
 [[ -n "${EMAIL_CLAIM:-}"     ]] && ENV_BLOCK+=$'\n'"$(pair EMAIL_CLAIM "$EMAIL_CLAIM")"
 ENV_BLOCK+=$'\n'"$(pair BACKEND_URL "$BACKEND_URL")"
+[[ -n "${JWT_SIGNING_KEY:-}" ]] && ENV_BLOCK+=$'\n'"$(pair JWT_SIGNING_KEY "$JWT_SIGNING_KEY")"
+[[ -n "${ALLOWED_REDIRECT_URI_PATTERNS:-}" ]] && ENV_BLOCK+=$'\n'"$(pair ALLOWED_REDIRECT_URI_PATTERNS "$ALLOWED_REDIRECT_URI_PATTERNS")"
 ENV_BLOCK+=$'\n'"$(pair PATH "$GATEWAY_PATH")"
 
 # Opt-in keep-awake: prepend `caffeinate -i` to the gateway's argv.
