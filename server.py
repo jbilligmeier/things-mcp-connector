@@ -1,7 +1,11 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["fastmcp>=2.11,<3", "things-mcp==0.8.1"]
+# dependencies = ["fastmcp>=2.11,<3"]
 # ///
+# NB: the gateway only proxies the HTTP backend and never imports things-mcp, so
+# things-mcp is intentionally NOT a dependency here. The backend is pinned
+# separately (uvx things-mcp@0.8.1 in install.sh). things-mcp 0.8.x requires
+# fastmcp>=3, which would conflict with the <3 pin this OAuth-proxy flow needs.
 """
 things-mcp-connector — an authenticated HTTP gateway for the Things 3 MCP server.
 
