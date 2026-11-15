@@ -117,7 +117,7 @@ cat > "$BACKEND_PLIST" <<PLIST
     <key>ProgramArguments</key>
     <array>
         <string>$UVX_BIN</string>
-        <string>things-mcp@0.8.1</string>
+        <string>things-mcp@0.8.2</string>
     </array>
     <key>EnvironmentVariables</key>
     <dict>

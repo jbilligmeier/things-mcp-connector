@@ -24,7 +24,7 @@
         <string>/opt/homebrew/bin/ngrok</string>
         <string>http</string>
         <string>--url=__PUBLIC_URL__</string>
-        <string>8000</string>
+        <string>127.0.0.1:8000</string>
     </array>
 
     <key>EnvironmentVariables</key>
