@@ -100,6 +100,9 @@ if [[ "${CAFFEINATE:-}" == "1" ]]; then
 fi
 
 mkdir -p "$LA_DIR"
+# Logs go in a private folder, not world-readable /tmp.
+LOG_DIR="$HOME/Library/Logs/things-mcp-connector"
+mkdir -p "$LOG_DIR" && chmod 700 "$LOG_DIR"
 
 # --- Backend plist: persistent things-mcp HTTP server (loopback only) -------
 cat > "$BACKEND_PLIST" <<PLIST
@@ -133,9 +136,9 @@ cat > "$BACKEND_PLIST" <<PLIST
     <key>KeepAlive</key>
     <true/>
     <key>StandardOutPath</key>
-    <string>/tmp/$BACKEND_LABEL.log</string>
+    <string>$LOG_DIR/$BACKEND_LABEL.log</string>
     <key>StandardErrorPath</key>
-    <string>/tmp/$BACKEND_LABEL.err</string>
+    <string>$LOG_DIR/$BACKEND_LABEL.err</string>
 </dict>
 </plist>
 PLIST
@@ -153,6 +156,9 @@ cat > "$GATEWAY_PLIST" <<PLIST
     <array>
 $CAFF_ARGS        <string>$UV_BIN</string>
         <string>run</string>
+        <!-- Exact dependency versions from server.py.lock. -->
+        <string>--locked</string>
+        <string>--script</string>
         <string>$SCRIPT_DIR/server.py</string>
     </array>
     <key>EnvironmentVariables</key>
@@ -166,9 +172,9 @@ $ENV_BLOCK
     <key>KeepAlive</key>
     <true/>
     <key>StandardOutPath</key>
-    <string>/tmp/$GATEWAY_LABEL.log</string>
+    <string>$LOG_DIR/$GATEWAY_LABEL.log</string>
     <key>StandardErrorPath</key>
-    <string>/tmp/$GATEWAY_LABEL.err</string>
+    <string>$LOG_DIR/$GATEWAY_LABEL.err</string>
 </dict>
 </plist>
 PLIST
@@ -187,6 +193,9 @@ cat > "$NGROK_PLIST" <<PLIST
     <array>
         <string>$NGROK_BIN</string>
         <string>http</string>
+        <!-- No local traffic inspector: it keeps full requests and responses
+             (bearer tokens, tool results) on 127.0.0.1:4040+. -->
+        <string>--inspect=false</string>
         <string>--url=$PUBLIC_URL</string>
         <string>$PORT</string>
     </array>
@@ -200,9 +209,9 @@ cat > "$NGROK_PLIST" <<PLIST
     <key>KeepAlive</key>
     <true/>
     <key>StandardOutPath</key>
-    <string>/tmp/$NGROK_LABEL.log</string>
+    <string>$LOG_DIR/$NGROK_LABEL.log</string>
     <key>StandardErrorPath</key>
-    <string>/tmp/$NGROK_LABEL.err</string>
+    <string>$LOG_DIR/$NGROK_LABEL.err</string>
 </dict>
 </plist>
 PLIST
@@ -224,6 +233,6 @@ Installed and loaded:
 
 Public URL : $PUBLIC_URL/mcp
 Inspect    : launchctl print gui/$(id -u)/$GATEWAY_LABEL | grep -i state
-Logs       : tail -f /tmp/$GATEWAY_LABEL.log /tmp/$BACKEND_LABEL.log /tmp/$NGROK_LABEL.log
+Logs       : tail -f $LOG_DIR/$GATEWAY_LABEL.log $LOG_DIR/$BACKEND_LABEL.log $LOG_DIR/$NGROK_LABEL.log
 Uninstall  : $SCRIPT_DIR/install.sh --uninstall
 DONE

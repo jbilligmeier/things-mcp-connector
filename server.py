@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["fastmcp>=2.11,<3"]
+# dependencies = ["fastmcp>=2.14.7,<2.15"]
 # ///
 # NB: the gateway only proxies the HTTP backend and never imports things-mcp, so
 # things-mcp is intentionally NOT a dependency here. The backend is pinned
@@ -27,9 +27,11 @@ Then point a tunnel (e.g. ngrok) at 127.0.0.1:8000 and add
 {PUBLIC_URL}/mcp as a custom connector in Claude.ai. See README.md.
 """
 import os
+from urllib.parse import urlsplit
 
 from fastmcp import FastMCP
 from fastmcp.server.auth.providers.google import GoogleProvider
+from mcp.server.auth.provider import RegistrationError
 from fastmcp.server.middleware import Middleware, MiddlewareContext
 from fastmcp.server.dependencies import get_access_token
 from fastmcp.exceptions import ToolError
@@ -67,15 +69,38 @@ if not ALLOWED_EMAILS:
 # Registration. Constrain which ones we'll accept so a rogue client can't
 # register an attacker-controlled callback. Comma-separated fnmatch globs;
 # override via ALLOWED_REDIRECT_URI_PATTERNS (e.g. to add a localhost dev client).
-ALLOWED_REDIRECT_URI_PATTERNS = [
-    p.strip()
-    for p in os.environ.get(
-        "ALLOWED_REDIRECT_URI_PATTERNS",
-        "https://claude.ai/*,https://claude.com/*,"
-        "https://*.claude.ai/*,https://*.claude.com/*",
-    ).split(",")
-    if p.strip()
-]
+# fastmcp's pattern list alone does NOT stop a client registering any redirect URI
+# (it falls back to the client's own registered URIs), so registration itself is
+# checked: https, host exactly in ALLOWED_REDIRECT_HOSTS, no userinfo or port.
+ALLOWED_REDIRECT_HOSTS = {
+    h.strip().lower()
+    for h in os.environ.get("ALLOWED_REDIRECT_HOSTS", "claude.ai,claude.com").split(",")
+    if h.strip()
+}
+ALLOWED_REDIRECT_URI_PATTERNS = [f"https://{h}/*" for h in sorted(ALLOWED_REDIRECT_HOSTS)]
+
+
+def _redirect_ok(uri) -> bool:
+    try:
+        u = urlsplit(str(uri))
+        port = u.port
+    except ValueError:
+        return False
+    return (u.scheme == "https" and u.username is None and u.password is None
+            and port in (None, 443) and (u.hostname or "") in ALLOWED_REDIRECT_HOSTS
+            and not u.fragment)
+
+
+class StrictGoogleProvider(GoogleProvider):
+    """GoogleProvider that refuses client registrations with foreign redirect URIs."""
+
+    async def register_client(self, client_info):
+        uris = list(client_info.redirect_uris or [])
+        if not uris or not all(_redirect_ok(u) for u in uris):
+            raise RegistrationError(
+                error="invalid_redirect_uri",
+                error_description="redirect_uris must be https on an allowed host")
+        return await super().register_client(client_info)
 
 
 def _is_allowed(claims: dict) -> bool:
@@ -108,7 +133,7 @@ JWT_SIGNING_KEY = os.environ.get("JWT_SIGNING_KEY", "").strip()
 _auth_kwargs = {"jwt_signing_key": JWT_SIGNING_KEY} if JWT_SIGNING_KEY else {}
 
 # --- OAuth provider --------------------------------------------------------
-auth = GoogleProvider(
+auth = StrictGoogleProvider(
     client_id=os.environ["GOOGLE_CLIENT_ID"],
     client_secret=os.environ["GOOGLE_CLIENT_SECRET"],
     base_url=os.environ["PUBLIC_URL"],  # public tunnel URL, e.g. https://x.ngrok-free.dev

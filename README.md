@@ -126,7 +126,7 @@ curl -s -o /dev/null -w "%{http_code}\n" $PUBLIC_URL/mcp   # → 401 (auth-gated
 - Leave the client-secret field **blank** (Dynamic Client Registration handles it).
 - You'll be bounced to Google → sign in with an allowlisted account → the Things tools appear.
 
-> **Verify the gate once.** Set `DEBUG=true` in `.env`, re-run `./install.sh`, connect, and check the `AUTHED CLAIMS:` log line (`/tmp/things-mcp-connector.err`) to confirm the email lives under the `email` claim (else set `EMAIL_CLAIM`). Don't trust the allowlist until you've seen it reject a non-allowed account. Set `DEBUG` back off afterward.
+> **Verify the gate once.** Set `DEBUG=true` in `.env`, re-run `./install.sh`, connect, and check the `AUTHED CLAIMS:` log line (`~/Library/Logs/things-mcp-connector/things-mcp-connector.err`) to confirm the email lives under the `email` claim (else set `EMAIL_CLAIM`). Don't trust the allowlist until you've seen it reject a non-allowed account. Set `DEBUG` back off afterward.
 
 ## Managing the services
 
@@ -138,9 +138,9 @@ curl -s -o /dev/null -w "%{http_code}\n" $PUBLIC_URL/mcp   # → 401 (auth-gated
 CAFFEINATE=1 ./install.sh    # opt-in keep-awake (see below)
 
 # logs
-tail -f /tmp/things-mcp-connector.log \
-        /tmp/things-mcp-connector-backend.log \
-        /tmp/things-mcp-connector-ngrok.log
+tail -f ~/Library/Logs/things-mcp-connector/things-mcp-connector.log \
+        ~/Library/Logs/things-mcp-connector/things-mcp-connector-backend.log \
+        ~/Library/Logs/things-mcp-connector/things-mcp-connector-ngrok.log
 ```
 
 > **Keep-awake:** a sleeping Mac drops the tunnel. Prevent automatic sleep (System Settings ▸ Battery/Displays), or install with `CAFFEINATE=1 ./install.sh` to wrap the gateway in `caffeinate -i`.
