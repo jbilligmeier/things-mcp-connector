@@ -77,6 +77,13 @@ TOOL_PATH="$(dirname "$UV_BIN"):/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 GATEWAY_PATH="$TOOL_PATH"
 NGROK_PATH="$(dirname "$NGROK_BIN"):/usr/bin:/bin:/usr/sbin:/sbin"
 
+# Private uv cache. The server runs from an environment inside uv's cache, so a
+# global `uv cache clean` (or a cleanup app emptying ~/.cache) would delete it
+# out from under the running process and break token refresh. Override with
+# CONNECTOR_UV_CACHE_DIR in .env.
+UV_CACHE_DIR="${CONNECTOR_UV_CACHE_DIR:-$HOME/Library/Application Support/things-mcp-connector/uv-cache}"
+mkdir -p "$UV_CACHE_DIR" && chmod 700 "$UV_CACHE_DIR"
+
 # --- Helpers to build the plist EnvironmentVariables block -----------------
 xml()  { printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
 pair() { printf '        <key>%s</key>\n        <string>%s</string>' "$1" "$(xml "$2")"; }
@@ -91,6 +98,7 @@ ENV_BLOCK+=$'\n'"$(pair PORT "$PORT")"
 ENV_BLOCK+=$'\n'"$(pair BACKEND_URL "$BACKEND_URL")"
 [[ -n "${JWT_SIGNING_KEY:-}" ]] && ENV_BLOCK+=$'\n'"$(pair JWT_SIGNING_KEY "$JWT_SIGNING_KEY")"
 [[ -n "${ALLOWED_REDIRECT_URI_PATTERNS:-}" ]] && ENV_BLOCK+=$'\n'"$(pair ALLOWED_REDIRECT_URI_PATTERNS "$ALLOWED_REDIRECT_URI_PATTERNS")"
+ENV_BLOCK+=$'\n'"$(pair UV_CACHE_DIR "$UV_CACHE_DIR")"
 ENV_BLOCK+=$'\n'"$(pair PATH "$GATEWAY_PATH")"
 
 # Opt-in keep-awake: prepend `caffeinate -i` to the gateway's argv.
@@ -128,6 +136,8 @@ cat > "$BACKEND_PLIST" <<PLIST
         <string>http</string>
         <key>THINGS_MCP_PORT</key>
         <string>$BACKEND_PORT</string>
+        <key>UV_CACHE_DIR</key>
+        <string>$(xml "$UV_CACHE_DIR")</string>
         <key>PATH</key>
         <string>$TOOL_PATH</string>
     </dict>
