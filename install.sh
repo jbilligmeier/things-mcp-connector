@@ -207,7 +207,9 @@ cat > "$NGROK_PLIST" <<PLIST
              (bearer tokens, tool results) on 127.0.0.1:4040+. -->
         <string>--inspect=false</string>
         <string>--url=$PUBLIC_URL</string>
-        <string>$PORT</string>
+        <!-- IPv4 loopback, not a bare port: "localhost" can resolve to ::1, where
+             another program (e.g. a Docker container) may hold the same port. -->
+        <string>127.0.0.1:$PORT</string>
     </array>
     <key>EnvironmentVariables</key>
     <dict>
