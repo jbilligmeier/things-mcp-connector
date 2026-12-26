@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   ngrok tunnel for things-mcp-connector — macOS user LaunchAgent.
-  An alternative to `ngrok service install`. Exposes the local gateway (port 8000)
+  An alternative to `ngrok service install`. Exposes the local gateway (port 8020)
   at your static ngrok domain.
 
   Prereq (once): ngrok config add-authtoken <YOUR_NGROK_TOKEN>
@@ -24,7 +24,7 @@
         <string>/opt/homebrew/bin/ngrok</string>
         <string>http</string>
         <string>--url=__PUBLIC_URL__</string>
-        <string>127.0.0.1:8000</string>
+        <string>127.0.0.1:8020</string>
     </array>
 
     <key>EnvironmentVariables</key>

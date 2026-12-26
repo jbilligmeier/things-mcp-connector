@@ -69,7 +69,7 @@ UVX_BIN="$(command -v uvx || true)"
 NGROK_BIN="$(command -v ngrok || true)"
 [[ -n "$NGROK_BIN" ]] || { echo "ERROR: 'ngrok' not found on PATH." >&2; exit 1; }
 
-PORT="${PORT:-8000}"
+PORT="${PORT:-8020}"
 # Persistent things-mcp HTTP backend the gateway proxies (loopback only).
 BACKEND_PORT="${BACKEND_PORT:-8001}"
 BACKEND_URL="http://127.0.0.1:${BACKEND_PORT}/mcp"

@@ -16,7 +16,7 @@ Fair warning: this is a high-risk setup. It needs Full Disk Access and opens a p
 And please, Things: give us a real API. 🙏
 
 ```
-Claude.ai ──HTTPS──▶ tunnel (e.g. ngrok) ──▶ 127.0.0.1:8000
+Claude.ai ──HTTPS──▶ tunnel (e.g. ngrok) ──▶ 127.0.0.1:8020
                      your-domain.dev              │
                                           FastMCP gateway  (Google OAuth 2.1 + PKCE
                                                    │         + email allowlist)
@@ -29,7 +29,7 @@ Claude.ai ──HTTPS──▶ tunnel (e.g. ngrok) ──▶ 127.0.0.1:8000
 Three small services, all installed by `./install.sh` as user LaunchAgents:
 
 1. **backend**: `things-mcp` in HTTP mode on `127.0.0.1:8001` (loopback only).
-2. **gateway**: `server.py`, running Google OAuth + allowlist and proxying the backend on `127.0.0.1:8000`.
+2. **gateway**: `server.py`, running Google OAuth + allowlist and proxying the backend on `127.0.0.1:8020`.
 3. **tunnel**: ngrok, exposing the gateway at your public HTTPS domain.
 
 ## Why it's shaped this way
@@ -52,7 +52,7 @@ Access control is two layers:
 - **[uv](https://docs.astral.sh/uv/)**: install with `curl -LsSf https://astral.sh/uv/install.sh | sh` (provides `uv`/`uvx`).
 - **Full Disk Access** for `uv` and `uvx` (see below). This is *required*, or the backend hangs.
 - A **Google Cloud project** for an OAuth client.
-- A **public HTTPS tunnel** to `127.0.0.1:8000` ([ngrok](https://ngrok.com/) with a static domain is the easy default; any tunnel works).
+- A **public HTTPS tunnel** to `127.0.0.1:8020` ([ngrok](https://ngrok.com/) with a static domain is the easy default; any tunnel works).
 
 ## Full Disk Access (required)
 
@@ -82,7 +82,7 @@ All config is environment variables (see [`.env.example`](.env.example)):
 | `BACKEND_PORT`         | no       | `8001`                      | Local port for the persistent `things-mcp` backend (`install.sh`). |
 | `BACKEND_URL`          | no       | `http://127.0.0.1:8001/mcp` | Backend the gateway proxies (`server.py`). |
 | `HOST`                 | no       | `127.0.0.1`                 | Gateway bind address (keep on loopback; expose via the tunnel). |
-| `PORT`                 | no       | `8000`                      | Gateway listen port. |
+| `PORT`                 | no       | `8020`                      | Gateway listen port. |
 | `EMAIL_CLAIM`          | no       | `email`                     | Which OAuth claim carries the email. |
 | `DEBUG`                | no       | `false`                     | Log decoded claims per request. |
 

@@ -23,7 +23,7 @@ Mac, inside your GUI session, with Things.app running:
     ALLOWED_EMAILS=you@example.com \
     uv run server.py
 
-Then point a tunnel (e.g. ngrok) at 127.0.0.1:8000 and add
+Then point a tunnel (e.g. ngrok) at 127.0.0.1:8020 and add
 {PUBLIC_URL}/mcp as a custom connector in Claude.ai. See README.md.
 """
 import os
@@ -168,5 +168,5 @@ if __name__ == "__main__":
     mcp.run(
         transport="http",
         host=os.environ.get("HOST", "127.0.0.1"),
-        port=int(os.environ.get("PORT", "8000")),
+        port=int(os.environ.get("PORT", "8020")),
     )
