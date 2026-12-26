@@ -71,13 +71,18 @@ if not ALLOWED_EMAILS:
 # override via ALLOWED_REDIRECT_URI_PATTERNS (e.g. to add a localhost dev client).
 # fastmcp's pattern list alone does NOT stop a client registering any redirect URI
 # (it falls back to the client's own registered URIs), so registration itself is
-# checked: https, host exactly in ALLOWED_REDIRECT_HOSTS, no userinfo or port.
+# checked: https, host exactly in ALLOWED_REDIRECT_HOSTS, no userinfo or port;
+# or http on a loopback host (any port).
 ALLOWED_REDIRECT_HOSTS = {
     h.strip().lower()
     for h in os.environ.get("ALLOWED_REDIRECT_HOSTS", "claude.ai,claude.com").split(",")
     if h.strip()
 }
-ALLOWED_REDIRECT_URI_PATTERNS = [f"https://{h}/*" for h in sorted(ALLOWED_REDIRECT_HOSTS)]
+# Loopback callbacks (RFC 8252 §7.3) for local clients like Claude Code: any port,
+# plain http is fine because the redirect never leaves the user's machine.
+LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+ALLOWED_REDIRECT_URI_PATTERNS = [f"https://{h}/*" for h in sorted(ALLOWED_REDIRECT_HOSTS)] + [
+    "http://localhost:*", "http://127.0.0.1:*", "http://[::1]:*"]
 
 
 def _redirect_ok(uri) -> bool:
@@ -86,9 +91,12 @@ def _redirect_ok(uri) -> bool:
         port = u.port
     except ValueError:
         return False
-    return (u.scheme == "https" and u.username is None and u.password is None
-            and port in (None, 443) and (u.hostname or "") in ALLOWED_REDIRECT_HOSTS
-            and not u.fragment)
+    if u.username is not None or u.password is not None or u.fragment:
+        return False
+    host = (u.hostname or "").lower()
+    if u.scheme == "http" and host in LOOPBACK_HOSTS:
+        return True
+    return u.scheme == "https" and port in (None, 443) and host in ALLOWED_REDIRECT_HOSTS
 
 
 class StrictGoogleProvider(GoogleProvider):
@@ -99,7 +107,7 @@ class StrictGoogleProvider(GoogleProvider):
         if not uris or not all(_redirect_ok(u) for u in uris):
             raise RegistrationError(
                 error="invalid_redirect_uri",
-                error_description="redirect_uris must be https on an allowed host")
+                error_description="redirect_uris must be https on an allowed host, or http on localhost")
         return await super().register_client(client_info)
 
 
