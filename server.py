@@ -2,15 +2,11 @@
 # requires-python = ">=3.11"
 # dependencies = ["fastmcp>=2.14.7,<2.15"]
 # ///
-# NB: the gateway only proxies the HTTP backend and never imports things-mcp, so
-# things-mcp is intentionally NOT a dependency here. The backend is pinned
-# separately (uvx things-mcp@0.8.2 in install.sh). things-mcp 0.8.x requires
-# fastmcp>=3, which would conflict with the <3 pin this OAuth-proxy flow needs.
 """
-things-mcp-connector — an authenticated HTTP gateway for the Things 3 MCP server.
+things-mcp-connector — an authenticated HTTP gateway for Things 3's built-in MCP server.
 
-Wraps a running `hald/things-mcp` HTTP backend behind FastMCP so it can be used
-as a remote custom connector from Claude.ai, which requires:
+Wraps the local MCP server that ships inside Things (3.26+) behind FastMCP so it
+can be used as a remote custom connector from Claude.ai, which requires:
   - Google OAuth 2.1 + PKCE (the handshake Claude.ai's custom connectors expect), and
   - an allowlist so only people you choose can reach your Things data.
 
@@ -29,7 +25,8 @@ Then point a tunnel (e.g. ngrok) at 127.0.0.1:8020 and add
 import os
 from urllib.parse import urlsplit
 
-from fastmcp import FastMCP
+from fastmcp.client.transports import StdioTransport
+from fastmcp.server.proxy import FastMCPProxy, ProxyClient
 from fastmcp.server.auth.providers.google import GoogleProvider
 from mcp.server.auth.provider import RegistrationError
 from fastmcp.server.middleware import Middleware, MiddlewareContext
@@ -151,16 +148,34 @@ auth = StrictGoogleProvider(
     # redirect_path defaults to "/auth/callback"; register {base_url}/auth/callback in Google.
 )
 
-# --- Proxy a persistent Things MCP HTTP backend behind our auth server ------
-# We proxy an already-running things-mcp HTTP server (its own service) rather
-# than a `uvx things-mcp` stdio command. FastMCP's proxy opens a *fresh backend
-# session per request*; against a stdio command that spawns a new subprocess on
-# every call, whose cold start makes tools/list time out ("no tools available").
-# Pointing at a persistent HTTP backend makes each request a cheap local connect.
-# Start the backend with: THINGS_MCP_TRANSPORT=http THINGS_MCP_PORT=8001 uvx things-mcp
-BACKEND_URL = os.environ.get("BACKEND_URL", "http://127.0.0.1:8001/mcp")
+# --- Proxy Things' built-in MCP server behind our auth server --------------
+# Things 3.26+ ships a stdio MCP server (`thingscli mcp`) that talks to the app
+# itself, so nothing here touches the Things database. Each request gets its own
+# transport and process, which exits with it: a shared one would let concurrent
+# requests close each other's connection. Startup is well under 0.1s, and an app
+# update or restart can't leave a stale process behind.
+THINGSCLI = os.environ.get(
+    "THINGSCLI_PATH", "/Applications/Things3.app/Contents/MacOS/thingscli")
+if not os.access(THINGSCLI, os.X_OK):
+    raise SystemExit(f"Refusing to start: {THINGSCLI} not found. Things 3.26 or later is required.")
 
-mcp = FastMCP.as_proxy(BACKEND_URL, name="Things", auth=auth)
+# The proxy doesn't forward the backend's own instructions, so restate the key ones.
+INSTRUCTIONS = (
+    "Things 3 to-dos on the user's Mac, through the app's built-in MCP server. "
+    "Use only these tools for Things data; never open its database files. "
+    "DeleteItems is permanent: to remove to-dos or projects, prefer moving them to the "
+    "Trash (set trashed with CreateOrUpdateItems). Use dryRun when unsure what a change "
+    "will affect. Window tools act on the Mac's screen, which the user may not be at."
+)
+
+
+def _things_client() -> ProxyClient:
+    return ProxyClient(StdioTransport(THINGSCLI, ["mcp"], keep_alive=False))
+
+
+mcp = FastMCPProxy(
+    client_factory=_things_client,
+    name="Things", instructions=INSTRUCTIONS, auth=auth)
 mcp.add_middleware(OnlyAllowed())
 
 
